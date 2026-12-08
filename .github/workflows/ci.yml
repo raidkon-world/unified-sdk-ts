@@ -85,3 +85,38 @@ jobs:
           else
             echo "::warning::src/ufsr still fails on UFSR v2 fixture (parser is v1-only)"
           fi
+
+  release:
+    name: publish to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    needs: [test]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install and build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Pack tarball
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          mkdir -p dist-artifacts
+          npm pack --pack-destination dist-artifacts
+          echo "packed @raidkon/unified@${VERSION}"
+
+      # Публикация в npm не делается: scope @raidkon приватный и требует
+      # NPM_TOKEN. Релиз фиксирует версию и changelog; тарбол приложен,
+      # установка из него: npm install ./raidkon-unified-<version>.tgz
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist-artifacts/*.tgz
+          generate_release_notes: true
